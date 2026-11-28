@@ -86,7 +86,25 @@ export async function createMeal(
     items,
   } = req.body;
 
-  const meal = await prisma.$transaction(
+  if (
+    !Array.isArray(items) ||
+    items.length === 0 ||
+    !['snack', 'lunch', 'breakfast', 'dinner', 'other'].includes(type) ||
+    !eatTime ||
+    Number.isNaN(new Date(eatTime).getTime()) ||
+    items.some(
+      (i: { foodId: number; grams: number }) =>
+        !Number.isInteger(i?.foodId) || !(Number(i?.grams) > 0),
+    )
+  ) {
+    return res.status(400).json({
+      error: 'Dados da refeição inválidos.',
+    });
+  }
+
+  let meal;
+  try {
+  meal = await prisma.$transaction(
     async (tx) => {
       // Busca os alimentos envolvidos
       const foods = await tx.food.findMany({
@@ -165,6 +183,11 @@ export async function createMeal(
       return meal;
     },
   );
+
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao salvar refeição.';
+    return res.status(400).json({ error: message });
+  }
 
   return res.status(201).json(meal);
 }
