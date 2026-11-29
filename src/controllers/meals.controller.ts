@@ -79,26 +79,26 @@ export async function createMeal(
 ) {
   const userId = req.userId!;
 
-  const {
-    type,
-    eatTime,
-    description,
-    items,
-  } = req.body;
+  const { type, description } = req.body;
+
+  // Aceita foodId/grams como número ou texto numérico; sem data, usa agora.
+  const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
+  const items: { foodId: number; grams: number }[] = rawItems.map(
+    (i: { foodId: unknown; grams: unknown }) => ({
+      foodId: Number(i?.foodId),
+      grams: Number(i?.grams),
+    }),
+  );
+  const eatTime = req.body.eatTime ?? new Date().toISOString();
 
   if (
-    !Array.isArray(items) ||
     items.length === 0 ||
     !['snack', 'lunch', 'breakfast', 'dinner', 'other'].includes(type) ||
-    !eatTime ||
     Number.isNaN(new Date(eatTime).getTime()) ||
-    items.some(
-      (i: { foodId: number; grams: number }) =>
-        !Number.isInteger(i?.foodId) || !(Number(i?.grams) > 0),
-    )
+    items.some((i) => !Number.isInteger(i.foodId) || !(i.grams > 0))
   ) {
     return res.status(400).json({
-      error: 'Dados da refeição inválidos.',
+      error: 'Dados da refeição inválidos. Confira os alimentos, as gramas e a data.',
     });
   }
 
